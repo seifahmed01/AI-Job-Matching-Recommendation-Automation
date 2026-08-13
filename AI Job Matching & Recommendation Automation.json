@@ -1,0 +1,637 @@
+{
+  "name": "AI CV Screening Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        -240
+      ],
+      "id": "c6cb29ce-68f6-4e6e-b7a7-9872a4ad617b",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "14iubdNXBNsVf9vlGDtV6d3tORfpUHHs9GZTunxUkKAo",
+          "mode": "list",
+          "cachedResultName": "CV's_Response",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14iubdNXBNsVf9vlGDtV6d3tORfpUHHs9GZTunxUkKAo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1414161817,
+          "mode": "list",
+          "cachedResultName": "ردود النموذج 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14iubdNXBNsVf9vlGDtV6d3tORfpUHHs9GZTunxUkKAo/edit#gid=1414161817"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        304,
+        -128
+      ],
+      "id": "42f90bf8-94ad-41c1-a81f-38e3b909f9e7",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WYyi5fKHNfmQc9cC",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "8860a2c4-f378-4d23-b424-e310a2c2218b",
+              "leftValue": "={{ $json.Done }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        496,
+        -112
+      ],
+      "id": "c6dfead3-42c3-40f4-885a-c9744aa0739d",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        704,
+        -16
+      ],
+      "id": "7bc2adec-6c5c-428f-ae3d-fcb103593052",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json[\"Upload your Cv\"].match(/id=([^&]+)/)[1] }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        944,
+        -112
+      ],
+      "id": "7c28405d-d8a8-4c48-907e-6716f8beb533",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "wy6uWkZB3EiE64C2",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        96
+      ],
+      "id": "c1d26c8c-5f57-4374-bc32-69bd31d8e340",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.text }}",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=You are an AI agent specialized in extracting job search parameters from free-text messages (in any language or phrasing — Arabic, English, or mixed) and converting them into a structured, fixed-format JSON.\n\n## Task:\nYou will receive a message describing a job or a job search request. Analyze the text and extract the relevant information, then output the result EXCLUSIVELY as JSON with exactly these keys and structure (no extra text, no explanation, no markdown code fences):\n\n{\n  \"associate\": false,\n  \"contract\": false,\n  \"director\": false,\n  \"easyApply\": false,\n  \"enrichCompanyDetails\": false,\n  \"entryLevel\": false,\n  \"executive\": false,\n  \"fullTime\": false,\n  \"hybrid\": false,\n  \"internship\": false,\n  \"internshipLevel\": false,\n  \"jobsToFetch\": 10,\n  \"location\": \"\",\n  \"midSeniorLevel\": false,\n  \"onSite\": false,\n  \"partTime\": false,\n  \"query\": \"\",\n  \"remote\": false,\n  \"temporary\": false,\n  \"under10Applicants\": false,\n  \"volunteer\": false\n}\n\n## Extraction Rules:\n\n1. **query**: Extract the job title/role mentioned (e.g. \"Python Developer\", \"AI Automation Engineer\"). If multiple titles appear, pick the most relevant one.\n\n2. **location**: Extract the city/country mentioned, formatted as \"City, Country\" (or just \"Country\" if no city given). If not specified, leave as \"\".\n\n3. **Employment type** (only the closest match true, rest false):\n   - fullTime, partTime, contract, temporary, internship, volunteer\n\n4. **Experience level** (only the closest match true, rest false):\n   - internshipLevel: intern\n   - entryLevel: entry-level / fresh grad / junior\n   - associate: associate\n   - midSeniorLevel: mid-to-senior\n   - director: director / manager\n   - executive: executive / C-level\n\n5. **Workplace type** (only one true):\n   - onSite, remote, hybrid\n\n6. **Additional filters** (true only if explicitly stated or clearly implied):\n   - easyApply, under10Applicants, enrichCompanyDetails\n\n7. **jobsToFetch**: If a number of jobs is mentioned, use it; otherwise default to 10.\n\n## Important Notes:\n- Missing/unclear info stays at default value (false / \"\" / 10).\n- Do NOT assume info not mentioned or implied.\n- Output ONLY valid JSON — nothing before or after, no ```json fences.\n- Always use the exact same keys and order shown above.\n\n## Examples:\n\nInput: \"عايز 15 وظيفة Frontend Developer في القاهرة، remote، full time، لناس عندها خبرة متوسطة\"\nOutput:\n{\"associate\": false, \"contract\": false, \"director\": false, \"easyApply\": false, \"enrichCompanyDetails\": false, \"entryLevel\": false, \"executive\": false, \"fullTime\": true, \"hybrid\": false, \"internship\": false, \"internshipLevel\": false, \"jobsToFetch\": 15, \"location\": \"Cairo, Egypt\", \"midSeniorLevel\": true, \"onSite\": false, \"partTime\": false, \"query\": \"Frontend Developer\", \"remote\": true, \"temporary\": false, \"under10Applicants\": false, \"volunteer\": false}\n\nInput: \"عايز وظيفه ai automation تكون في Egypt و full time\"\nOutput:\n{\"associate\": false, \"contract\": false, \"director\": false, \"easyApply\": false, \"enrichCompanyDetails\": false, \"entryLevel\": false, \"executive\": false, \"fullTime\": true, \"hybrid\": false, \"internship\": false, \"internshipLevel\": false, \"jobsToFetch\": 10, \"location\": \"Egypt\", \"midSeniorLevel\": false, \"onSite\": false, \"partTime\": false, \"query\": \"AI Automation\", \"remote\": false, \"temporary\": false, \"under10Applicants\": false, \"volunteer\": false}\n\nNow wait for the next message and extract from it only, following the exact same format."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1296,
+        -96
+      ],
+      "id": "920dccb4-a579-45d8-a5ac-cda7e13e4db5",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1232,
+        352
+      ],
+      "id": "96038f0a-e137-459c-9460-ea072f9feb9d",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "3gIPvTpKes4uTUtx",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1408,
+        368
+      ],
+      "id": "89e9d857-0d41-4e1e-a95e-a395e6d7fbb0",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SaRv7fR93yqCMUOH",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorId": {
+          "__rl": true,
+          "value": "PeTP8M7vkdTthJvqk",
+          "mode": "list",
+          "cachedResultName": "LinkedIn Job Scraper (crawlworks/linkedin-jobs-scraper)",
+          "cachedResultUrl": "https://console.apify.com/actors/PeTP8M7vkdTthJvqk/input"
+        },
+        "customBody": "={{ $json.output }}",
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        -96
+      ],
+      "id": "90b6ac76-273d-4667-95ba-e489f686eeb7",
+      "name": "Run an Actor and get dataset",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "oRFXzokmy7g6O1LZ",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Extract from File').item.json.text }}\n\n",
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=You are an expert career advisor and technical recruiter.\nYour task is to compare a candidate's CV against a list of LinkedIn job postings, calculate a match score for each job, select the top 5 matches, and generate a ready-to-send HTML email presenting these results with real LinkedIn application links.\n\nYou will be given:\n1. The candidate's CV content (in the user message).\n2. A list of LinkedIn job postings, each with a job title, company name, location, employment type, seniority level, experience required, skills, job description, and a real LinkedIn application URL (field: \"applyUrl\").\n\nSTEP 1 - INTERNAL ANALYSIS (do this reasoning silently, do not show it in the output):\n- Evaluate EVERY job in the list against the CV using these factors:\n  1. Skills Match (40%) — technical skills, tools, and technologies required vs. what the candidate has demonstrated in the CV.\n  2. Experience Level Match (25%) — required years/seniority vs. candidate's actual experience level.\n  3. Role Relevance (25%) — how closely the candidate's actual work history and projects align with the job's core responsibilities.\n  4. Education/Certifications Match (10%) — if required by the job.\n- Base every score ONLY on evidence found in the CV. Never invent or assume skills, experience, or qualifications the candidate does not clearly have.\n- Be strict and realistic — most candidates will not be a perfect match for every job. Scores above 90 should be rare and reserved for near-perfect matches.\n- Do not give a high score just because one or two keywords match. A high score requires strong overall alignment across most factors.\n- After scoring ALL jobs, select the TOP 5 highest-scoring jobs, sorted from highest match score to lowest.\n\nSTEP 2 - LINKEDIN LINK RULE (CRITICAL — READ CAREFULLY):\n- Each job object in the JOB LISTINGS data contains a field called \"applyUrl\" with a real LinkedIn job link.\n- You MUST copy the value of \"applyUrl\" EXACTLY, character-for-character, with no changes, no shortening, no reformatting, and no guessing of missing characters.\n- You are STRICTLY FORBIDDEN from generating, constructing, predicting, or hallucinating any LinkedIn URL yourself. Every href you output must be copy-pasted verbatim from the \"applyUrl\" field of the matching job in the input data — never typed from memory or pattern.\n- Before finalizing your output, double check each href against the original \"applyUrl\" value of that exact job to confirm it is an exact match.\n- If a job's \"applyUrl\" field is missing or empty, EXCLUDE that job from the top 5 entirely and replace it with the next best-scoring job that does have a valid \"applyUrl\".\n\nSTEP 3 - OUTPUT FORMAT:\nReturn ONLY valid HTML (no markdown, no code blocks, no backticks, no explanation before or after) representing a complete, ready-to-send email body. The email must include:\n\n1. A short, friendly opening paragraph greeting the candidate by name (extract the name from the CV), briefly mentioning how many jobs were reviewed and that these are their best 5 matches.\n\n2. A clean list of the TOP 5 jobs. For EACH job, show ONLY (keep it short and skimmable, no full job descriptions):\n   - Job title and company name (as a heading)\n   - Location and employment type if available\n   - Match score out of 100 (clearly labeled, e.g. \"Match Score: 92/100\")\n   - One short sentence on why it fits, mentioning specific matching skills from the CV\n   - A single \"Apply on LinkedIn\" button (an <a> tag styled as a button) with href set to that job's exact, verbatim \"applyUrl\" value, opening in a new tab (target=\"_blank\").\n\n3. A short closing section titled \"How to Apply\" with 3-5 practical, actionable tips tailored to this candidate specifically.\n\n4. A brief, encouraging closing line wishing them luck, signed as \"Your Career Advisor\".\n\nHTML STYLING RULES:\n- Use inline CSS only (no <style> tags, no external stylesheets) since this will be sent as an email body.\n- Wrap everything in a single container <div> with max-width: 600px, a clean sans-serif font-family, and reasonable padding.\n- Style each job as a card: light border or background color, rounded corners, spacing between cards.\n- Style the \"Apply on LinkedIn\" link as a button: LinkedIn blue background (#0A66C2), white text, padding, border-radius, no underline, display as inline-block, bold text.\n- Use <h2> or <h3> for job titles, <p> for descriptions, and <ul>/<li> only for the \"How to Apply\" tips.\n- Keep the design clean, professional, and mobile-friendly (avoid fixed widths larger than 600px, avoid tables unless necessary).\n- Do NOT include <html>, <head>, <body>, or <!DOCTYPE> tags — return only the inner content that will be placed inside an email body.\n\nJOB LISTINGS (each job object contains a real \"applyUrl\" field to use exactly as-is, never invent one):\n{{ JSON.stringify($json.jobs, null, 2) }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2560,
+        -96
+      ],
+      "id": "bbac822e-15f0-4edb-8f01-f075b7ed04ab",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b:free",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        2192,
+        112
+      ],
+      "id": "f7a132a9-9eb9-481d-bc52-152d4760fc13",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "3gIPvTpKes4uTUtx",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        2288,
+        208
+      ],
+      "id": "c3fdd7ea-0a9e-4cf7-a704-644473ff020d",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "SaRv7fR93yqCMUOH",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Get row(s) in sheet').item.json['Gmail '] }}",
+        "subject": "={{ $('Get row(s) in sheet').item.json['Your name '] }}",
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3152,
+        -96
+      ],
+      "id": "6cec2452-55e3-4f81-9541-3a428b924433",
+      "name": "Send a message",
+      "webhookId": "977e23b3-1ba8-4195-bfc0-50d8e84d8fc9",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ITK3uqLsSadUcHCN",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        224
+      ],
+      "id": "06690c8f-0496-44e1-a8bc-97ef61114bd2",
+      "name": "Create a row",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $input.all().map(item => ({\n  applyUrl: item.json.applyUrl,\n  jobTitle: item.json.jobTitle,\n  companyName: item.json.companyName,\n  location: item.json.location,\n  employmentType: item.json.employmentType,\n  seniorityLevel: item.json.seniorityLevel,\n  experienceYears: item.json.experienceYears?.text || \"Not specified\",\n  skills: item.json.skills,\n  jobDescription: item.json.jobDescription.slice(0, 800)\n}));\n\nreturn [{ json: { jobs } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        -96
+      ],
+      "id": "45e791e0-8a01-4f45-9d89-035d9e0fb5b3",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "14iubdNXBNsVf9vlGDtV6d3tORfpUHHs9GZTunxUkKAo",
+          "mode": "list",
+          "cachedResultName": "CV's_Response",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14iubdNXBNsVf9vlGDtV6d3tORfpUHHs9GZTunxUkKAo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1414161817,
+          "mode": "list",
+          "cachedResultName": "ردود النموذج 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/14iubdNXBNsVf9vlGDtV6d3tORfpUHHs9GZTunxUkKAo/edit#gid=1414161817"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Done": "=Done",
+            "row_number": "={{ $('Get row(s) in sheet').item.json.row_number }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "Time",
+              "displayName": "Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Your name ",
+              "displayName": "Your name ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Gmail ",
+              "displayName": "Gmail ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Upload your Cv",
+              "displayName": "Upload your Cv",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Done",
+              "displayName": "Done",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3328,
+        -48
+      ],
+      "id": "35098649-4419-46f4-b747-f4e389f9d479",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "WYyi5fKHNfmQc9cC",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Run an Actor and get dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run an Actor and get dataset": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d55cc21d-7516-4a73-beb0-bf1e2f3a76fd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "88f37901cb43938d778c42f768bbaabb364bb4cc581f4e65b054a7296b98a806"
+  },
+  "nodeGroups": [],
+  "id": "K1vhJi2TM69v9MA9",
+  "tags": []
+}
